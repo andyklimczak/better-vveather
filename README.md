@@ -31,6 +31,10 @@ npm test
 
 The unit tests check forecast URL parameters, weather labels, and icon selection without calling the weather API. The browser tests exercise the built pages in Chromium and Firefox with deterministic, explicitly mocked extension storage/weather data. They do not call the weather API or publish an extension.
 
+## Dependency updates
+
+Dependabot patch and minor updates can squash-merge automatically once the required `lint` CI job passes on `master`. Major and unclassified updates are reviewed manually. The auto-merge workflow uses `DEPENDABOT_AUTOMERGE_PAT` from both the Actions and Dependabot secret stores.
+
 ## Firefox publishing
 
 CI runs on pushes and pull requests. Only pushes to `master` (or a manual CI dispatch on `master`) publish to the existing Firefox listing, and only after the `lint` job passes lint, type checking, unit tests, builds, and browser tests. Pull requests and other branches cannot publish.
