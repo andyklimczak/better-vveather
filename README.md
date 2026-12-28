@@ -2,6 +2,10 @@
 
 Multi-location weather for Firefox and Chrome, powered by Open-Meteo. The popup and Options page automatically follow the system/browser light or dark appearance, including live changes while open.
 
+| Light mode | Dark mode |
+| --- | --- |
+| <img src="docs/images/popup-light.png" alt="Light-mode popup showing New York weather, the seven-day outlook, and the next 24 hours of temperatures" width="360"> | <img src="docs/images/popup-dark.png" alt="Dark-mode popup showing the same New York weather and temperature forecast" width="360"> |
+
 ## Development and verification
 
 Use Node.js 22 and npm.
