@@ -15,12 +15,14 @@ concurrency:
 
 jobs:
   auto-merge:
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       # This privileged workflow must not check out the PR or run code from it.
-      - uses: andyklimczak/dependabot-auto-merge-action@5366b3363fcd27443f466fbd6d62abff6ca9d5a2 # v1.0.0
+      - uses: andyklimczak/dependabot-auto-merge-action@125348cd14556b17c36f7accbb84224169cf7c84
         with:
           token: ${{ secrets.DEPENDABOT_AUTOMERGE_PAT }}
           max-update-type: minor
