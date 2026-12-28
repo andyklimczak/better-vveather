@@ -1,10 +1,10 @@
 /* Shared by the popup and Options. Follow OS/browser changes without a reload. */
 :root {
   color-scheme: light;
-  --chart-temp: #e76f51;
-  --chart-wind: #2a9d8f;
-  --chart-humidity: #4c6ef5;
-  --chart-precip: #3a86ff;
+  --chart-temp: #c64c31;
+  --chart-wind: #16786e;
+  --chart-humidity: #4c61cf;
+  --chart-precip: #2266c6;
 }
 
 button:focus-visible,
@@ -35,8 +35,6 @@ select:focus-visible {
   }
 
   .nav,
-  .chart-tab:not(.is-active),
-  .sparkline,
   input[readonly] {
     background: #253140;
   }
@@ -73,10 +71,6 @@ select:focus-visible {
   .suggestion:focus-visible {
     background: #354457;
     border-color: var(--accent-strong);
-  }
-
-  .chart-marker {
-    background: rgba(230, 240, 255, 0.65);
   }
 
   .form-error,
