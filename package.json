@@ -15,7 +15,7 @@
     "lint": "eslint .",
     "test": "playwright test",
     "test:unit": "vitest run lib/__tests__",
-    "compile": "tsc --noEmit",
+    "compile": "node ./node_modules/@typescript/native/bin/tsc --noEmit",
     "postinstall": "wxt prepare"
   },
   "devDependencies": {
