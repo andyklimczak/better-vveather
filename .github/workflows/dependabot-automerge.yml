@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 5
     steps:
       # This privileged workflow must not check out the PR or run code from it.
-      - uses: andyklimczak/dependabot-auto-merge-action@125348cd14556b17c36f7accbb84224169cf7c84
+      - uses: andyklimczak/dependabot-auto-merge-action@5f0fa449ffddd755745cb90d5c2278dee3b8aba2
         with:
           token: ${{ secrets.DEPENDABOT_AUTOMERGE_PAT }}
           max-update-type: minor
