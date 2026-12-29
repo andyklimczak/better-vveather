@@ -46,10 +46,10 @@ export type WeatherCacheItem = {
   };
   hourly: {
     time: string[];
-    temperature: number[];
-    windSpeed: number[];
-    humidity: number[];
-    precipitation: number[];
+    temperature: (number | null)[];
+    windSpeed: (number | null)[];
+    humidity: (number | null)[];
+    precipitation: (number | null)[];
   };
 };
 

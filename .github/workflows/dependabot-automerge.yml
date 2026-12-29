@@ -1,0 +1,29 @@
+name: Dependabot auto-merge
+
+on:
+  pull_request_target:
+    branches: [master]
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: dependabot-automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  auto-merge:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # This privileged workflow must not check out the PR or run code from it.
+      - uses: andyklimczak/dependabot-auto-merge-action@5f0fa449ffddd755745cb90d5c2278dee3b8aba2
+        with:
+          token: ${{ secrets.DEPENDABOT_AUTOMERGE_PAT }}
+          max-update-type: minor
+          merge-method: squash
