@@ -60,7 +60,7 @@ for (const theme of ['light', 'dark'] as const) {
       ['wind', 'rgb(109, 211, 196)', 'rgb(22, 120, 110)'],
       ['humidity', 'rgb(165, 180, 255)', 'rgb(76, 97, 207)'],
       ['precip', 'rgb(133, 186, 255)', 'rgb(34, 102, 198)'],
-    ]) {
+    ] as const) {
       await page.locator(`[data-metric="${metric}"]`).click();
       const series = page.locator(metric === 'precip' ? '.chart-bar' : '.chart-line').first();
       await expect(series).toHaveCSS(metric === 'precip' ? 'fill' : 'stroke', theme === 'dark' ? dark : light);
