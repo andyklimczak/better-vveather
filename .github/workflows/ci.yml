@@ -65,6 +65,7 @@ jobs:
       - name: Package Firefox extension and review sources
         run: npm run zip:firefox
       - name: Verify Mozilla API credentials
+        id: firefox-addon
         env:
           FIREFOX_EXTENSION_ID: '{4402e563-bfc0-4d5e-b4db-51c65836e661}'
           JWT_ISSUER: ${{ secrets.JWT_ISSUER }}
@@ -72,7 +73,8 @@ jobs:
         run: node scripts/select-firefox-credentials.mjs
       - name: Submit listed update to Firefox Add-ons
         env:
-          FIREFOX_EXTENSION_ID: '{4402e563-bfc0-4d5e-b4db-51c65836e661}'
+          # WXT's publisher strips braces from GUIDs; use the API's numeric add-on ID.
+          FIREFOX_EXTENSION_ID: ${{ steps.firefox-addon.outputs.id }}
           JWT_ISSUER: ${{ secrets.JWT_ISSUER }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
         run: |
