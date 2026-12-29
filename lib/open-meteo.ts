@@ -13,10 +13,10 @@ type OpenMeteoCurrent = {
 
 type OpenMeteoHourly = {
   time: string[];
-  temperature_2m: number[];
-  wind_speed_10m: number[];
-  relative_humidity_2m: number[];
-  precipitation: number[];
+  temperature_2m: (number | null)[];
+  wind_speed_10m: (number | null)[];
+  relative_humidity_2m: (number | null)[];
+  precipitation: (number | null)[];
 };
 
 type OpenMeteoDaily = {
@@ -98,13 +98,15 @@ function normalizeHourly(hourly: OpenMeteoHourly | undefined) {
     };
   }
   const count = hourly.time.length;
+  const readings = (values: (number | null)[] | undefined) =>
+    Array.isArray(values) ? values.slice(0, count).map((value) => Number.isFinite(value) ? value : null) : [];
 
   return {
     time: sliceStringArray(hourly.time, 0, count),
-    temperature: sliceNumberArray(hourly.temperature_2m, 0, count),
-    windSpeed: sliceNumberArray(hourly.wind_speed_10m, 0, count),
-    humidity: sliceNumberArray(hourly.relative_humidity_2m, 0, count),
-    precipitation: sliceNumberArray(hourly.precipitation, 0, count),
+    temperature: readings(hourly.temperature_2m),
+    windSpeed: readings(hourly.wind_speed_10m),
+    humidity: readings(hourly.relative_humidity_2m),
+    precipitation: readings(hourly.precipitation),
   };
 }
 

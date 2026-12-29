@@ -4,6 +4,7 @@ import { getActiveLocationId, getLocations, getSettings, getWeatherCache, setAct
 import { describeWeatherCode } from '@/lib/weather-codes';
 import { getIconPaths, pickWeatherIcon, pickWeatherIconNameByCode } from '@/lib/weather-icons';
 import type { Location, Settings, WeatherCache, WeatherCacheItem } from '@/lib/types';
+import { hourlyChartMarkup, setupHourlyChart } from './hourly-chart';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) {
@@ -92,40 +93,7 @@ app.innerHTML = `
       <div class="forecast-row" id="forecast-row"></div>
     </section>
 
-    <section class="card charts">
-      <div class="chart-header">
-        <div class="chart-title">Next 24 hours</div>
-        <div class="chart-subtitle" id="chart-range">--</div>
-      </div>
-      <div class="chart-tabs" id="chart-tabs" role="tablist" aria-label="Chart metric">
-        <button class="chart-tab is-active" data-metric="temp" type="button" role="tab" aria-selected="true">
-          Temp
-        </button>
-        <button class="chart-tab" data-metric="wind" type="button" role="tab" aria-selected="false">
-          Wind
-        </button>
-        <button class="chart-tab" data-metric="humidity" type="button" role="tab" aria-selected="false">
-          Humidity
-        </button>
-        <button class="chart-tab" data-metric="precip" type="button" role="tab" aria-selected="false">
-          Precip
-        </button>
-      </div>
-      <div class="chart-solo">
-        <div class="chart-y-axis">
-          <div id="chart-y-max">--</div>
-          <div id="chart-y-min">--</div>
-        </div>
-        <div class="chart-canvas">
-          <div class="chart-plot" id="chart-plot">
-            <svg class="sparkline" id="chart-main" viewBox="0 0 120 48" preserveAspectRatio="none"></svg>
-            <div class="chart-marker" id="chart-marker"></div>
-            <div class="chart-tooltip" id="chart-tooltip"></div>
-          </div>
-          <div class="chart-x-axis" id="chart-x-axis"></div>
-        </div>
-      </div>
-    </section>
+    ${hourlyChartMarkup}
 
     <div class="status" id="status-line">Add locations in Options to get started.</div>
   </div>
@@ -163,15 +131,7 @@ const tempMinEl = getRequiredElement<HTMLDivElement>('#temp-min');
 const sunriseEl = getRequiredElement<HTMLDivElement>('#sunrise');
 const sunsetEl = getRequiredElement<HTMLDivElement>('#sunset');
 const forecastRowEl = getRequiredElement<HTMLDivElement>('#forecast-row');
-const chartRangeEl = getRequiredElement<HTMLDivElement>('#chart-range');
-const chartTabsEl = getRequiredElement<HTMLDivElement>('#chart-tabs');
-const chartMainSvg = getRequiredElement<SVGSVGElement>('#chart-main');
-const chartYMaxEl = getRequiredElement<HTMLDivElement>('#chart-y-max');
-const chartYMinEl = getRequiredElement<HTMLDivElement>('#chart-y-min');
-const chartXAxisEl = getRequiredElement<HTMLDivElement>('#chart-x-axis');
-const chartPlotEl = getRequiredElement<HTMLDivElement>('#chart-plot');
-const chartMarkerEl = getRequiredElement<HTMLDivElement>('#chart-marker');
-const chartTooltipEl = getRequiredElement<HTMLDivElement>('#chart-tooltip');
+const renderHourlyChart = setupHourlyChart(getRequiredElement<HTMLElement>('#hourly-chart'));
 const statusLineEl = getRequiredElement<HTMLDivElement>('#status-line');
 const prevBtn = getRequiredElement<HTMLButtonElement>('#prev-btn');
 const nextBtn = getRequiredElement<HTMLButtonElement>('#next-btn');
@@ -198,15 +158,6 @@ let weatherCache: WeatherCache = {};
 let activeIndex = 0;
 let activeDayIndex = 0;
 let activeLocationId: string | null = null;
-type ChartMetric = 'temp' | 'wind' | 'humidity' | 'precip';
-let activeMetric: ChartMetric = 'temp';
-type ChartHoverData = {
-  times: string[];
-  values: number[];
-  formatValue: (value: number, localSettings: Settings) => string;
-  settings: Settings;
-};
-let chartHoverData: ChartHoverData | null = null;
 
 function getLocationLabel(location: Location, index: number) {
   if (location.name && location.name.trim().length > 0) {
@@ -254,67 +205,6 @@ function formatDailyTemp(value: number | undefined, unit: Settings['tempUnit']) 
   return `${Math.round(value)}${TEMP_UNIT_LABEL[unit]}`;
 }
 
-function getDateKey(value: string | undefined) {
-  if (!value) {
-    return '';
-  }
-  return value.slice(0, 10);
-}
-
-function sliceHourlyByDate(hourly: WeatherCacheItem['hourly'], dateKey: string) {
-  if (!dateKey || !hourly.time.length) {
-    return null;
-  }
-  const indices: number[] = [];
-  hourly.time.forEach((time, index) => {
-    if (time.startsWith(dateKey)) {
-      indices.push(index);
-    }
-  });
-  if (!indices.length) {
-    return null;
-  }
-  return {
-    time: indices.map((index) => hourly.time[index]),
-    temperature: indices.map((index) => Number(hourly.temperature[index])),
-    windSpeed: indices.map((index) => Number(hourly.windSpeed[index])),
-    humidity: indices.map((index) => Number(hourly.humidity[index])),
-    precipitation: indices.map((index) => Number(hourly.precipitation[index])),
-  };
-}
-
-function getHourlyForActiveDay(cacheItem: WeatherCacheItem) {
-  if (!cacheItem.dailyForecast?.time?.length) {
-    return cacheItem.hourly;
-  }
-  const dayValue = cacheItem.dailyForecast.time[activeDayIndex];
-  if (!dayValue) {
-    return cacheItem.hourly;
-  }
-  const dayKey = getDateKey(dayValue);
-  return (
-    sliceHourlyByDate(cacheItem.hourly, dayKey) ?? {
-      time: [],
-      temperature: [],
-      windSpeed: [],
-      humidity: [],
-      precipitation: [],
-    }
-  );
-}
-
-function formatChartRangeLabel(dayValue: string | undefined, times: string[], dayIndex: number) {
-  if (!times.length) {
-    return '--';
-  }
-  const dayLabel = dayValue
-    ? formatWeekdayLabel(dayValue, dayIndex)
-    : dayIndex === 0
-      ? 'Today'
-      : `Day ${dayIndex + 1}`;
-  return `${dayLabel} | ${formatIsoTime(times[0])} - ${formatIsoTime(times[times.length - 1])}`;
-}
-
 function showEmptyState() {
   popupEl.classList.add('hidden');
   emptyEl.classList.remove('hidden');
@@ -351,312 +241,9 @@ function formatPercent(value: number | undefined) {
   return `${Math.round(value)}%`;
 }
 
-function clearSparkline(svg: SVGSVGElement) {
-  svg.replaceChildren();
-  svg.classList.add('is-empty');
-}
-
-function renderSparkline(
-  svg: SVGSVGElement,
-  values: number[],
-  color: string,
-  bounds?: { min: number; max: number },
-) {
-  svg.replaceChildren();
-  if (!values.length) {
-    svg.classList.add('is-empty');
-    return;
-  }
-  svg.classList.remove('is-empty');
-
-  const viewBox = svg.viewBox.baseVal;
-  const width = viewBox.width || 120;
-  const height = viewBox.height || 48;
-  const min = bounds?.min ?? Math.min(...values);
-  const max = bounds?.max ?? Math.max(...values);
-  const span = max - min || 1;
-
-  const points = values.map((value, index) => {
-    const x = values.length === 1 ? width / 2 : (index / (values.length - 1)) * width;
-    const y = height - ((value - min) / span) * height;
-    return `${x},${y}`;
-  });
-
-  const polyline = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-  polyline.setAttribute('points', points.join(' '));
-  polyline.setAttribute('fill', 'none');
-  polyline.setAttribute('stroke', color);
-  polyline.setAttribute('stroke-width', '2');
-  polyline.setAttribute('stroke-linecap', 'round');
-  polyline.setAttribute('stroke-linejoin', 'round');
-  svg.appendChild(polyline);
-}
-
-function formatAxisTime(value: string | undefined) {
-  if (!value) {
-    return '--';
-  }
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return value;
-  }
-  return parsed.toLocaleTimeString([], { hour: 'numeric' });
-}
-
-function findClosestTimeIndex(times: string[], currentTime: string | undefined) {
-  if (!currentTime) {
-    return 0;
-  }
-  const target = new Date(currentTime).getTime();
-  if (Number.isNaN(target)) {
-    return 0;
-  }
-  let closestIndex = 0;
-  for (let i = 0; i < times.length; i += 1) {
-    const timeValue = new Date(times[i]).getTime();
-    if (Number.isNaN(timeValue)) {
-      continue;
-    }
-    if (timeValue <= target) {
-      closestIndex = i;
-      continue;
-    }
-    break;
-  }
-  return closestIndex;
-}
-
-function formatHoverTime(value: string | undefined) {
-  if (!value) {
-    return '--';
-  }
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return value;
-  }
-  return parsed.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-}
-
-function renderXAxisTicks(times: string[], nowIndex?: number) {
-  chartXAxisEl.replaceChildren();
-  if (!times.length) {
-    chartXAxisEl.textContent = '--';
-    return;
-  }
-  const lastIndex = times.length - 1;
-  const indices = [0, Math.round(lastIndex / 3), Math.round((2 * lastIndex) / 3), lastIndex];
-  let tickIndices = Array.from(new Set(indices)).sort((a, b) => a - b);
-
-  if (nowIndex !== undefined && nowIndex >= 0 && nowIndex <= lastIndex) {
-    if (!tickIndices.includes(nowIndex)) {
-      let nearestIndex = tickIndices[0];
-      let nearestDistance = Math.abs(nearestIndex - nowIndex);
-      tickIndices.forEach((tick) => {
-        const distance = Math.abs(tick - nowIndex);
-        if (distance < nearestDistance) {
-          nearestDistance = distance;
-          nearestIndex = tick;
-        }
-      });
-      tickIndices = tickIndices.map((tick) => (tick === nearestIndex ? nowIndex : tick));
-    }
-  }
-
-  tickIndices.forEach((index) => {
-    const label = index === nowIndex ? 'Now' : formatAxisTime(times[index]);
-    const span = document.createElement('span');
-    span.textContent = label;
-    chartXAxisEl.appendChild(span);
-  });
-}
-
-function hideChartHover() {
-  chartMarkerEl.classList.remove('is-visible');
-  chartTooltipEl.classList.remove('is-visible');
-}
-
-function showChartHoverAt(clientX: number) {
-  if (!chartHoverData) {
-    return;
-  }
-  const { values, times, formatValue, settings: localSettings } = chartHoverData;
-  if (!values.length || !times.length) {
-    return;
-  }
-
-  const rect = chartPlotEl.getBoundingClientRect();
-  const width = rect.width || 1;
-  const clampedX = Math.min(Math.max(clientX - rect.left, 0), width);
-  const ratio = values.length === 1 ? 0.5 : clampedX / width;
-  const index = Math.round(ratio * (values.length - 1));
-  const indexRatio = values.length === 1 ? 0.5 : index / (values.length - 1);
-  const value = values[index];
-  const time = times[index];
-  const label = `${formatHoverTime(time)} • ${formatValue(value, localSettings)}`;
-
-  chartMarkerEl.style.left = `${indexRatio * 100}%`;
-  chartMarkerEl.classList.add('is-visible');
-
-  const tooltipRatio = Math.min(0.95, Math.max(0.05, indexRatio));
-  chartTooltipEl.style.left = `${tooltipRatio * 100}%`;
-  chartTooltipEl.textContent = label;
-  chartTooltipEl.classList.add('is-visible');
-}
-
-function formatRange(values: number[], formatter: (min: number, max: number) => string) {
-  if (!values.length) {
-    return '--';
-  }
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  return formatter(min, max);
-}
-
-const METRIC_CONFIG: Record<
-  ChartMetric,
-  {
-    label: string;
-    color: string;
-    minFloor?: number;
-    getValues: (hourly: WeatherCacheItem['hourly']) => number[];
-    formatRange: (values: number[], localSettings: Settings) => string;
-    formatValue: (value: number, localSettings: Settings) => string;
-  }
-> = {
-  temp: {
-    label: 'Temp',
-    color: 'var(--chart-temp)',
-    getValues: (hourly) => hourly.temperature,
-    formatRange: (values, localSettings) =>
-      formatRange(values, (min, max) => {
-        const unit = TEMP_UNIT_LABEL[localSettings.tempUnit];
-        return `${Math.round(min)}–${Math.round(max)}${unit}`;
-      }),
-    formatValue: (value, localSettings) => `${Math.round(value)}${TEMP_UNIT_LABEL[localSettings.tempUnit]}`,
-  },
-  wind: {
-    label: 'Wind',
-    color: 'var(--chart-wind)',
-    minFloor: 0,
-    getValues: (hourly) => hourly.windSpeed,
-    formatRange: (values, localSettings) =>
-      formatRange(values, (min, max) => {
-        const unit = WIND_UNIT_LABEL[localSettings.windUnit];
-        return `${Math.round(min)}–${Math.round(max)} ${unit}`;
-      }),
-    formatValue: (value, localSettings) => `${Math.round(value)} ${WIND_UNIT_LABEL[localSettings.windUnit]}`,
-  },
-  humidity: {
-    label: 'Humidity',
-    color: 'var(--chart-humidity)',
-    minFloor: 0,
-    getValues: (hourly) => hourly.humidity,
-    formatRange: (values) => formatRange(values, (min, max) => `${Math.round(min)}–${Math.round(max)}%`),
-    formatValue: (value) => `${Math.round(value)}%`,
-  },
-  precip: {
-    label: 'Precip',
-    color: 'var(--chart-precip)',
-    minFloor: 0,
-    getValues: (hourly) => hourly.precipitation,
-    formatRange: (values, localSettings) =>
-      formatRange(values, (min, max) => {
-        const decimals = localSettings.precipUnit === 'in' ? 2 : 1;
-        return `${min.toFixed(decimals)}–${max.toFixed(decimals)} ${PRECIP_UNIT_LABEL[localSettings.precipUnit]}`;
-      }),
-    formatValue: (value, localSettings) => {
-      const decimals = localSettings.precipUnit === 'in' ? 2 : 1;
-      return `${value.toFixed(decimals)} ${PRECIP_UNIT_LABEL[localSettings.precipUnit]}`;
-    },
-  },
-};
-
-function getScaleBounds(values: number[], metricConfig: (typeof METRIC_CONFIG)[ChartMetric]) {
-  if (!values.length) {
-    return null;
-  }
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = max - min || Math.abs(max) || 1;
-  const padding = span * 0.1;
-  let scaleMin = min === 0 ? min : min - padding;
-  let scaleMax = max + padding;
-
-  if (metricConfig.minFloor !== undefined) {
-    scaleMin = Math.max(metricConfig.minFloor, scaleMin);
-  }
-
-  if (scaleMax === scaleMin) {
-    scaleMax = scaleMin + 1;
-  }
-  return { min, max, scaleMin, scaleMax };
-}
-
-function updateChartTabs() {
-  const tabs = Array.from(chartTabsEl.querySelectorAll<HTMLButtonElement>('.chart-tab'));
-  tabs.forEach((tab) => {
-    const metric = tab.dataset.metric as ChartMetric | undefined;
-    const isActive = metric === activeMetric;
-    tab.classList.toggle('is-active', isActive);
-    tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
-  });
-}
-
-function renderHourlyCharts(cacheItem: WeatherCacheItem | null) {
-  const localSettings = settings;
-  if (!localSettings || !cacheItem || !cacheItem.hourly || !cacheItem.hourly.time.length) {
-    chartRangeEl.textContent = '--';
-    chartYMaxEl.textContent = '--';
-    chartYMinEl.textContent = '--';
-    clearSparkline(chartMainSvg);
-    renderXAxisTicks([]);
-    chartHoverData = null;
-    hideChartHover();
-    return;
-  }
-
-  const hourly = getHourlyForActiveDay(cacheItem);
-  const { time } = hourly;
-  if (!time.length) {
-    chartRangeEl.textContent = '--';
-    chartYMaxEl.textContent = '--';
-    chartYMinEl.textContent = '--';
-    clearSparkline(chartMainSvg);
-    renderXAxisTicks([]);
-    chartHoverData = null;
-    hideChartHover();
-    return;
-  }
-  const metricConfig = METRIC_CONFIG[activeMetric];
-  const values = metricConfig.getValues(hourly);
-  const bounds = getScaleBounds(values, metricConfig);
-  if (!bounds) {
-    chartYMaxEl.textContent = '--';
-    chartYMinEl.textContent = '--';
-    clearSparkline(chartMainSvg);
-    renderXAxisTicks(time);
-    chartHoverData = null;
-    hideChartHover();
-    return;
-  }
-  const { max, scaleMin, scaleMax } = bounds;
-  const nowIndex = activeDayIndex === 0 ? findClosestTimeIndex(time, cacheItem.current.time) : undefined;
-  chartRangeEl.textContent = formatChartRangeLabel(
-    cacheItem.dailyForecast?.time?.[activeDayIndex],
-    time,
-    activeDayIndex,
-  );
-
-  renderSparkline(chartMainSvg, values, metricConfig.color, { min: scaleMin, max: scaleMax });
-  chartYMaxEl.textContent = metricConfig.formatValue(max, localSettings);
-  chartYMinEl.textContent = metricConfig.formatValue(scaleMin, localSettings);
-  renderXAxisTicks(time, nowIndex);
-  chartHoverData = {
-    times: time,
-    values,
-    formatValue: metricConfig.formatValue,
-    settings: localSettings,
-  };
+function renderSelectedDayChart(cacheItem: WeatherCacheItem) {
+  const selectedDay = activeDayIndex > 0 ? cacheItem.dailyForecast?.time[activeDayIndex] : undefined;
+  renderHourlyChart(cacheItem, settings, selectedDay);
 }
 
 function pickPopupIconPath(iconName: string) {
@@ -760,7 +347,7 @@ function renderWeather(location: Location) {
     sunriseEl.textContent = '--';
     sunsetEl.textContent = '--';
     renderDailyForecast(null);
-    renderHourlyCharts(null);
+    renderHourlyChart(null, settings);
     setStatusLine('Refresh to load weather data.');
     return;
   }
@@ -785,7 +372,7 @@ function renderWeather(location: Location) {
   sunriseEl.textContent = formatIsoTime(cacheItem.daily.sunrise);
   sunsetEl.textContent = formatIsoTime(cacheItem.daily.sunset);
   renderDailyForecast(cacheItem);
-  renderHourlyCharts(cacheItem);
+  renderSelectedDayChart(cacheItem);
   setStatusLine(`Updated at ${formatTime(cacheItem.fetchedAt)} (${cacheItem.timezone})`);
 }
 
@@ -904,61 +491,14 @@ forecastRowEl.addEventListener('click', (event) => {
     return;
   }
   activeDayIndex = index;
+  forecastRowEl.querySelectorAll('.forecast-card').forEach((card) => {
+    card.classList.toggle('is-active', card === button);
+    card.setAttribute('aria-pressed', String(card === button));
+  });
   const location = locations[activeIndex];
-  if (location) {
-    renderWeather(location);
+  if (location && weatherCache[location.id]) {
+    renderSelectedDayChart(weatherCache[location.id]);
   }
-});
-
-chartTabsEl.addEventListener('click', (event) => {
-  const target = event.target as HTMLElement | null;
-  const button = target?.closest<HTMLButtonElement>('button[data-metric]');
-  if (!button) {
-    return;
-  }
-  const metric = button.dataset.metric as ChartMetric | undefined;
-  if (!metric || metric === activeMetric) {
-    return;
-  }
-  activeMetric = metric;
-  updateChartTabs();
-  renderActiveLocation();
-});
-
-chartPlotEl.addEventListener('mousemove', (event) => {
-  showChartHoverAt(event.clientX);
-});
-
-chartPlotEl.addEventListener('mouseleave', () => {
-  hideChartHover();
-});
-
-chartPlotEl.addEventListener(
-  'touchstart',
-  (event) => {
-    const touch = event.touches[0];
-    if (!touch) {
-      return;
-    }
-    showChartHoverAt(touch.clientX);
-  },
-  { passive: true },
-);
-
-chartPlotEl.addEventListener(
-  'touchmove',
-  (event) => {
-    const touch = event.touches[0];
-    if (!touch) {
-      return;
-    }
-    showChartHoverAt(touch.clientX);
-  },
-  { passive: true },
-);
-
-chartPlotEl.addEventListener('touchend', () => {
-  hideChartHover();
 });
 
 browser.storage.onChanged.addListener((changes, areaName) => {
@@ -969,8 +509,6 @@ browser.storage.onChanged.addListener((changes, areaName) => {
     void loadData();
   }
 });
-
-updateChartTabs();
 
 void loadData().then(() => {
   if (locations.length) {

@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
@@ -25,6 +25,8 @@ jobs:
         run: npm run lint
       - name: Type check
         run: npm run compile
+      - name: Test weather utilities
+        run: npm run test:unit
       - name: Build Chrome
         run: npm run build
       - name: Build Firefox
@@ -47,7 +49,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Setup Node
