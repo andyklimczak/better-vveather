@@ -42,6 +42,7 @@ const METRICS = {
 } as const;
 type Metric = keyof typeof METRICS;
 type Point = { x: number; y: number; time: number; value: number };
+type PointSeries = [Point, ...Point[]];
 const WIDTH = 320;
 const HEIGHT = 112;
 const HOUR = 60 * 60 * 1000;
@@ -62,7 +63,7 @@ function valueFormatter(metric: Metric, settings: Settings) {
   return (value: number) => `${number.format(value)}${unit}`;
 }
 
-function getScale(min: number, max: number, metric: Metric, settings: Settings) {
+function getScale(min: number, max: number, metric: Metric, settings: Settings): [number, ...number[]] {
   if (metric === 'humidity') {
     return [0, 25, 50, 75, 100];
   }
@@ -73,7 +74,7 @@ function getScale(min: number, max: number, metric: Metric, settings: Settings) 
   const step = ([1, 2, 5, 10].find((factor) => factor * power >= target) ?? 10) * power;
   const first = Math.floor(low / step);
   const last = Math.max(first + 3, Math.ceil(max / step));
-  return Array.from({ length: last - first + 1 }, (_, index) => (first + index) * step);
+  return [first * step, ...Array.from({ length: last - first }, (_, index) => (first + index + 1) * step)];
 }
 
 function svg<K extends keyof SVGElementTagNameMap>(tag: K, attributes: Record<string, string | number>) {
@@ -82,11 +83,14 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attributes: Record<st
   return element;
 }
 
-function smoothPath(points: Point[]) {
-  const gradients = points.slice(1).map((point, index) => {
-    const previous = points[index];
-    return (point.y - previous.y) / (point.x - previous.x);
-  });
+function smoothPath(points: PointSeries) {
+  const [first, ...rest] = points;
+  const gradients: number[] = [];
+  let previous = first;
+  for (const point of rest) {
+    gradients.push((point.y - previous.y) / (point.x - previous.x));
+    previous = point;
+  }
   // Use monotone tangents so the curve never overshoots the neighboring readings.
   const tangents = points.map((_, index) => {
     const left = gradients[index - 1];
@@ -94,22 +98,26 @@ function smoothPath(points: Point[]) {
     if (left === undefined || right === undefined) return left ?? right ?? 0;
     return left * right > 0 ? (2 * left * right) / (left + right) : 0;
   });
-  const [first, ...rest] = points;
-  return rest.reduce((path, point, index) => {
-    const previous = points[index];
+  let path = `M ${first.x},${first.y}`;
+  previous = first;
+  for (const [index, point] of rest.entries()) {
     const dx = (point.x - previous.x) / 3;
-    return `${path} C ${previous.x + dx},${previous.y + dx * tangents[index]} ${point.x - dx},${point.y - dx * tangents[index + 1]} ${point.x},${point.y}`;
-  }, `M ${first.x},${first.y}`);
+    const left = tangents[index] ?? 0;
+    const right = tangents[index + 1] ?? 0;
+    path += ` C ${previous.x + dx},${previous.y + dx * left} ${point.x - dx},${point.y - dx * right} ${point.x},${point.y}`;
+    previous = point;
+  }
+  return path;
 }
 
-function drawSeries(root: SVGSVGElement, points: Point[], metric: Metric, span: number) {
+function drawSeries(root: SVGSVGElement, points: PointSeries, metric: Metric, span: number) {
   if (metric === 'precip') {
     const width = WIDTH * HOUR / span * 0.68;
     points.forEach(({ x, y, value }) => {
       if (value <= 0) return;
       root.append(svg('rect', { class: 'chart-bar', x: x - width / 2, y, width, height: HEIGHT - y, rx: 2 }));
     });
-    if (points.every(({ value, time }, index) => value === 0 && (index === 0 || time - points[index - 1].time === HOUR))) {
+    if (points.every(({ value, time }, index) => value === 0 && (index === 0 || points[index - 1]?.time === time - HOUR))) {
       const start = points[0].x;
       const end = points.at(-1)?.x ?? start;
       root.append(svg('path', { class: 'chart-line chart-dry-line', d: `M ${start},${HEIGHT} H ${Math.max(start + 0.01, end)}` }));
@@ -123,7 +131,7 @@ function drawSeries(root: SVGSVGElement, points: Point[], metric: Metric, span: 
   defs.append(gradient);
   root.append(defs);
 
-  const segments: Point[][] = [];
+  const segments: PointSeries[] = [];
   for (const point of points) {
     const segment = segments.at(-1);
     const previous = segment?.at(-1);
@@ -252,7 +260,8 @@ export function setupHourlyChart(section: HTMLElement) {
       graphic.append(svg('line', { class: 'chart-grid chart-grid-vertical', x1: position * WIDTH, x2: position * WIDTH, y1: 0, y2: HEIGHT }));
     });
     points = readings.map(({ time, value, position }) => ({ time, value, x: position * WIDTH, y: yPosition(value) * HEIGHT }));
-    drawSeries(graphic, points, metric, span);
+    const [first, ...rest] = points;
+    if (first) drawSeries(graphic, [first, ...rest], metric, span);
   }
 
   tabs.forEach((tab) => tab.addEventListener('click', () => {
@@ -267,8 +276,15 @@ export function setupHourlyChart(section: HTMLElement) {
   function showPointAtPointer(event: PointerEvent) {
     const rect = plot.getBoundingClientRect();
     const x = (event.clientX - rect.left) / (rect.width || 1) * WIDTH;
-    const closest = points.reduce((best, point, index) =>
-      Math.abs(point.x - x) < Math.abs(points[best].x - x) ? index : best, 0);
+    let closest = -1;
+    let shortestDistance = Infinity;
+    for (const [index, point] of points.entries()) {
+      const distance = Math.abs(point.x - x);
+      if (distance < shortestDistance) {
+        closest = index;
+        shortestDistance = distance;
+      }
+    }
     if (closest !== selectedPoint) showPoint(closest);
   }
 

@@ -1,7 +1,8 @@
+import { env } from 'node:process';
 import { defineConfig } from 'wxt';
 
 // See https://wxt.dev/api/config.html
-const firefoxBinary = process.env.FIREFOX_BINARY ?? 'firefox';
+const firefoxBinary = env.FIREFOX_BINARY ?? 'firefox';
 
 // Firefox supports this field, but WXT's bundled manifest types predate it.
 const firefoxDataCollection = {

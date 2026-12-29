@@ -18,14 +18,14 @@ describe('getHourlyWindow', () => {
     expect(window.start).toBe(Date.parse('2026-01-12T21:30Z'));
     expect(window.end).toBe(Date.parse('2026-01-13T21:30Z'));
     expect(windowLabels(window)).toEqual(labels.slice(22, 46));
-    expect(window.samples[0].position).toBeCloseTo(0.5 / 24);
+    expect(window.samples[0]?.position).toBeCloseTo(0.5 / 24);
   });
 
   it('plots a selected day from local midnight and excludes the next midnight', () => {
     const window = getHourlyWindow(labels, 'America/New_York', '2026-01-13', now);
     expect(window.rolling).toBe(false);
     expect(windowLabels(window)).toEqual(labels.slice(24, 48));
-    expect(window.samples[0].position).toBe(0);
+    expect(window.samples[0]?.position).toBe(0);
     expect(window.samples.at(-1)?.position).toBeCloseTo(23 / 24);
   });
 
