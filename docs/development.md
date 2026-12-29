@@ -27,6 +27,8 @@ npm test
 
 The unit tests check forecast windows, URL parameters, weather labels, and icon selection. Playwright tests both built popups and Options pages in Chromium and Firefox using mocked extension storage and weather data. Neither suite calls the live weather API or publishes the extension.
 
+`npm run compile` uses the native TypeScript 7 compiler (`@typescript/native`). The separate `typescript` dependency stays on TypeScript 5 for the ESLint parser’s JavaScript API and peer dependency.
+
 ## Updating the icon
 
 The README and default extension icon share the artwork in `assets/icon.svg`. After editing it, regenerate the bundled PNGs with `rsvg-convert`:
