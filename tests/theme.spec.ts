@@ -145,6 +145,23 @@ test.describe('hourly forecast ranges', () => {
     await expect(title).toHaveText('Next 24 hours');
     await expect(range).toHaveText('Jan 12, 9:30 PM → Jan 13, 9:30 PM');
   });
+
+  test('hovering at the right edge does not widen the popup', async ({ page }) => {
+    await page.setViewportSize({ width: 340, height: 900 });
+    await mockExtension(page);
+    await page.goto('popup.html');
+    const plot = page.locator('#chart-plot');
+    const tooltip = page.locator('#chart-tooltip');
+    await expect(plot.locator('.chart-line').first()).toBeVisible();
+    const popupWidth = () => page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
+    const initialWidth = await popupWidth();
+    const { width, height } = await plot.evaluate((element) => ({ width: element.clientWidth, height: element.clientHeight }));
+    await plot.hover({ position: { x: width - 2, y: height / 2 } });
+    await expect(tooltip).toContainText('Jan 13, 9:00 PM');
+    const tooltipRight = await tooltip.evaluate((element: HTMLElement) => element.offsetLeft + element.offsetWidth);
+    expect(tooltipRight).toBeLessThanOrEqual(width + 1);
+    expect(await popupWidth()).toBe(initialWidth);
+  });
 });
 
 for (const entry of ['popup.html', 'options.html']) {

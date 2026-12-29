@@ -190,9 +190,11 @@ export function setupHourlyChart(section: HTMLElement) {
     dot.style.top = `${point.y / HEIGHT * 100}%`;
     tooltip.textContent = describePoint(point);
     marker.hidden = dot.hidden = tooltip.hidden = false;
-    const half = tooltip.offsetWidth / 2;
-    const available = plot.clientWidth;
-    tooltip.style.left = `${Math.max(half, Math.min(available - half, available * position))}px`;
+    // Clamp the tooltip's layout box, not just its painted position.
+    const width = tooltip.getBoundingClientRect().width;
+    const available = plot.getBoundingClientRect().width;
+    const left = Math.max(0, Math.min(available - width, available * position - width / 2));
+    tooltip.style.left = `${left}px`;
   }
 
   function draw() {
