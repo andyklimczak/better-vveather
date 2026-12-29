@@ -377,16 +377,15 @@ function renderWeather(location: Location) {
 }
 
 function renderActiveLocation() {
-  if (!locations.length || !settings) {
+  const safeIndex = Math.min(Math.max(activeIndex, 0), locations.length - 1);
+  const location = locations[safeIndex];
+  if (!location || !settings) {
     showEmptyState();
     return;
   }
 
   showPopup();
-  const safeIndex = Math.min(Math.max(activeIndex, 0), locations.length - 1);
   activeIndex = safeIndex;
-
-  const location = locations[activeIndex];
   if (location.id !== activeLocationId) {
     activeDayIndex = 0;
     activeLocationId = location.id;
@@ -401,10 +400,8 @@ function renderActiveLocation() {
 }
 
 async function refreshActiveLocation() {
-  if (!locations.length) {
-    return;
-  }
   const location = locations[activeIndex];
+  if (!location) return;
   setStatusLine('Refreshing weather...');
   try {
     await browser.runtime.sendMessage({
@@ -459,7 +456,9 @@ prevBtn.addEventListener('click', async () => {
     return;
   }
   activeIndex = (activeIndex - 1 + locations.length) % locations.length;
-  await setActiveLocationId(locations[activeIndex].id);
+  const location = locations[activeIndex];
+  if (!location) return;
+  await setActiveLocationId(location.id);
   renderActiveLocation();
   void refreshActiveLocation();
 });
@@ -469,7 +468,9 @@ nextBtn.addEventListener('click', async () => {
     return;
   }
   activeIndex = (activeIndex + 1) % locations.length;
-  await setActiveLocationId(locations[activeIndex].id);
+  const location = locations[activeIndex];
+  if (!location) return;
+  await setActiveLocationId(location.id);
   renderActiveLocation();
   void refreshActiveLocation();
 });
@@ -496,9 +497,8 @@ forecastRowEl.addEventListener('click', (event) => {
     card.setAttribute('aria-pressed', String(card === button));
   });
   const location = locations[activeIndex];
-  if (location && weatherCache[location.id]) {
-    renderSelectedDayChart(weatherCache[location.id]);
-  }
+  const cacheItem = location && weatherCache[location.id];
+  if (cacheItem) renderSelectedDayChart(cacheItem);
 });
 
 browser.storage.onChanged.addListener((changes, areaName) => {

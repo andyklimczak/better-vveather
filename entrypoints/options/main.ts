@@ -259,6 +259,7 @@ async function moveLocation(locationId: string, delta: number) {
   }
   const next = [...locations];
   const [moved] = next.splice(index, 1);
+  if (!moved) return;
   next.splice(targetIndex, 0, moved);
   locations = await saveLocations(next);
   renderLocations();
