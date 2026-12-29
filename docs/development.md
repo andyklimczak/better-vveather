@@ -27,6 +27,16 @@ npm test
 
 The unit tests check forecast windows, URL parameters, weather labels, and icon selection. Playwright tests both built popups and Options pages in Chromium and Firefox using mocked extension storage and weather data. Neither suite calls the live weather API or publishes the extension.
 
+## Updating the icon
+
+The README and default extension icon share the artwork in `assets/icon.svg`. After editing it, regenerate the bundled PNGs with `rsvg-convert`:
+
+```sh
+for size in 16 32 48 96 128; do
+  rsvg-convert -w "$size" -h "$size" -o "public/icon/$size.png" assets/icon.svg
+done
+```
+
 ## Dependency updates
 
 [Dependabot](../.github/dependabot.yml) checks npm and GitHub Actions dependencies. The [auto-merge workflow](../.github/workflows/dependabot-automerge.yml) can squash-merge verified patch and minor updates once the PR is up to date with `master` and the required `lint` CI job passes. Major and unclassified updates are reviewed manually.

@@ -1,5 +1,7 @@
 # Better VVeather
 
+<img src="assets/icon.svg" alt="Better VVeather icon: a sun behind a cloud with a double-V mark" width="64" height="64">
+
 See the weather for your favorite places without leaving your browser. Better VVeather works in Firefox and Chrome and uses forecasts from [Open-Meteo](https://open-meteo.com/).
 
 ## Install
