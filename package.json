@@ -20,11 +20,11 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "1.64.0",
-    "eslint": "^9.39.2",
+    "@playwright/test": "1.66.1",
+    "eslint": "^10.17.0",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.59.2",
-    "vitest": "^4.0.16",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2",
     "wxt": "^0.20.6"
   }
 }
